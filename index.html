@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旅行予算管理</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2196F3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="旅行予算">
+</head>
+<body>
+  <!-- ローディング -->
+  <div id="loading-overlay" class="loading-overlay hidden">
+    <div class="loading-spinner"></div>
+    <p class="loading-text">読み込み中...</p>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <h1 class="app-title">✈️ <span id="header-trip-name">旅行予算管理</span></h1>
+    <button id="btn-settings" class="header-btn" title="旅行設定">⚙️</button>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="app-main">
+
+    <!-- ===== 初回セットアップ / 旅行設定画面 ===== -->
+    <section id="page-setup" class="page active">
+      <div class="card setup-card">
+        <h2>🗺️ 旅行を設定しよう</h2>
+
+        <div class="form-group">
+          <label for="trip-name">旅行名</label>
+          <input type="text" id="trip-name" placeholder="例：台湾グルメ旅行 2026">
+        </div>
+
+        <div class="form-group">
+          <label>メンバー</label>
+          <div id="members-list" class="tag-list"></div>
+          <div class="input-row">
+            <input type="text" id="member-input" placeholder="名前を入力">
+            <button id="btn-add-member" class="btn btn-small btn-primary">追加</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>訪問都市（国）</label>
+          <div id="cities-list" class="tag-list"></div>
+          <div class="input-row">
+            <input type="text" id="city-input" placeholder="例：台北（台湾）">
+            <button id="btn-add-city" class="btn btn-small btn-primary">追加</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>使用通貨と為替レート（1通貨 = ○○円）</label>
+          <div id="currencies-select" class="currency-grid"></div>
+        </div>
+
+        <div id="exchange-rates-section" class="form-group hidden">
+          <label>為替レート設定</label>
+          <button id="btn-fetch-rates" class="rate-fetch-btn" onclick="fetchExchangeRates()">
+            🌏 最新レートを自動取得
+          </button>
+          <div id="exchange-rates-list" class="rate-list"></div>
+          <p class="help-text">※ レート変更は全支出データに即時反映されます</p>
+        </div>
+
+        <div class="form-actions">
+          <button id="btn-save-setup" class="btn btn-large btn-primary">保存して始める 🚀</button>
+        </div>
+
+        <hr style="margin: 24px 0; border: none; border-top: 1px solid #E0E0E0;">
+        <h3 style="font-size: 1rem; margin-bottom: 12px;">📦 データ管理</h3>
+        <div class="form-actions" style="flex-wrap: wrap;">
+          <button onclick="exportCSV()" class="btn btn-small" style="background:#4CAF50;color:#fff;">📊 CSV出力</button>
+          <button onclick="exportBackup()" class="btn btn-small" style="background:#2196F3;color:#fff;">💾 バックアップ保存</button>
+          <button onclick="importBackup()" class="btn btn-small" style="background:#FF9800;color:#fff;">📂 バックアップ復元</button>
+          <button onclick="resetAllData()" class="btn btn-small btn-danger">🗑️ 全データ削除</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 支出一覧画面 ===== -->
+    <section id="page-expenses" class="page">
+      <div class="summary-bar">
+        <div class="summary-item summary-item-jpy">
+          <span class="summary-label">円換算合計（概算）</span>
+          <span id="total-expense" class="summary-value summary-jpy">≒ ¥0</span>
+          <span id="expense-count" class="summary-count">0件</span>
+        </div>
+        <div class="summary-item summary-item-currencies">
+          <span class="summary-label">通貨別実費</span>
+          <div id="currency-breakdown" class="currency-breakdown">
+            <span class="summary-empty-curr">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <select id="filter-date"><option value="">日付で絞り込み</option></select>
+        <select id="filter-city"><option value="">都市</option></select>
+        <select id="filter-category"><option value="">カテゴリ</option></select>
+        <select id="filter-payer"><option value="">支払者</option></select>
+      </div>
+
+      <div id="expenses-container" class="expenses-list">
+        <p class="empty-message">まだ支出がありません。<br>右下の「＋」ボタンから追加しましょう！</p>
+      </div>
+
+      <button id="btn-add-expense" class="fab" title="支出を追加">＋</button>
+    </section>
+
+    <!-- ===== 集計・分析ダッシュボード ===== -->
+    <section id="page-dashboard" class="page">
+      <div class="dashboard-grid">
+        <div class="card">
+          <h3>👥 メンバー別集計</h3>
+          <div id="member-summary" class="member-summary-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>📊 日付別支出（円換算）</h3>
+          <div class="chart-container">
+            <canvas id="chart-daily"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🥧 カテゴリ別割合</h3>
+          <div class="chart-filter">
+            <select id="chart-member-filter"><option value="">全員</option></select>
+          </div>
+          <div class="chart-container chart-pie-container">
+            <canvas id="chart-category"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🏙️ 都市別割合</h3>
+          <div class="chart-filter">
+            <select id="chart-city-member-filter"><option value="">全員</option></select>
+          </div>
+          <div class="chart-container chart-pie-container">
+            <canvas id="chart-city"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 貸し借り精算画面 ===== -->
+    <section id="page-settlement" class="page">
+      <div class="card">
+        <h3>💰 精算結果</h3>
+        <p class="help-text">最小限の送金回数で精算できるよう自動計算しています。</p>
+        <div id="settlement-list" class="settlement-list"></div>
+        <div class="form-actions">
+          <button id="btn-copy-settlement" class="btn btn-primary">📋 精算結果をコピー</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📊 メンバー別バランス</h3>
+        <div id="balance-list" class="balance-list"></div>
+      </div>
+    </section>
+
+    <!-- ===== 日程表画面 ===== -->
+    <section id="page-itinerary" class="page">
+      <div class="card">
+        <h3>📅 旅行日程</h3>
+        <div class="itinerary-header">
+          <div class="form-group">
+            <label for="trip-start-date">出発日</label>
+            <input type="date" id="trip-start-date">
+          </div>
+          <div class="form-group">
+            <label for="trip-end-date">帰国日</label>
+            <input type="date" id="trip-end-date">
+          </div>
+          <button id="btn-generate-itinerary" class="btn btn-small btn-primary">日程を生成</button>
+        </div>
+      </div>
+      <div id="itinerary-days" class="itinerary-days"></div>
+    </section>
+
+    <!-- ===== レビュー・メモ画面 ===== -->
+    <section id="page-review" class="page">
+      <div class="card">
+        <h3>📝 旅行レビュー</h3>
+        <div class="form-group">
+          <label>旅行全体の評価</label>
+          <div id="star-rating" class="star-rating">
+            <span class="star" data-value="1">★</span>
+            <span class="star" data-value="2">★</span>
+            <span class="star" data-value="3">★</span>
+            <span class="star" data-value="4">★</span>
+            <span class="star" data-value="5">★</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="review-highlight">ハイライト・思い出</label>
+          <textarea id="review-highlight" rows="3" placeholder="旅行のベストモーメントは？"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>💬 メンバーのコメント</h3>
+        <div class="input-row">
+          <select id="review-member"><option value="">メンバーを選択</option></select>
+          <button id="btn-add-review" class="btn btn-small btn-primary">追加</button>
+        </div>
+        <div id="reviews-list" class="reviews-list"></div>
+      </div>
+
+      <div class="card">
+        <h3>📸 フォトギャラリー</h3>
+        <div class="input-row">
+          <input type="text" id="photo-url" placeholder="画像URLを貼り付け">
+          <button id="btn-add-photo" class="btn btn-small btn-primary">追加</button>
+        </div>
+        <div id="photo-gallery" class="photo-gallery"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== 支出入力モーダル ===== -->
+  <div id="expense-modal" class="modal hidden">
+    <div class="modal-overlay"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">支出を追加</h3>
+        <button id="btn-close-modal" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row" id="date-time-row">
+          <div class="form-group half" id="date-field-wrapper">
+            <label for="exp-date">日付</label>
+            <input type="date" id="exp-date">
+          </div>
+          <div class="form-group half" id="time-field-wrapper">
+            <label for="exp-time">時刻</label>
+            <input type="time" id="exp-time">
+          </div>
+        </div>
+        <label class="checkbox-label small-label" style="margin-bottom:12px;">
+          <input type="checkbox" id="exp-no-date"> 📅 日付・時刻なしで登録する
+        </label>
+
+        <div class="form-row">
+          <div class="form-group half">
+            <label for="exp-city">都市</label>
+            <select id="exp-city"><option value="">未選択</option></select>
+          </div>
+          <div class="form-group half">
+            <label for="exp-category">カテゴリ</label>
+            <select id="exp-category"></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="exp-payer">支払った人</label>
+          <select id="exp-payer"></select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group half">
+            <label for="exp-currency">通貨</label>
+            <select id="exp-currency"></select>
+          </div>
+          <div class="form-group half">
+            <label>入力モード</label>
+            <div class="toggle-group">
+              <button id="btn-mode-total" class="toggle-btn active" data-mode="total">まとめて</button>
+              <button id="btn-mode-individual" class="toggle-btn" data-mode="individual">個別</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="input-total" class="form-group">
+          <label for="exp-total-amount">合計金額</label>
+          <input type="number" id="exp-total-amount" placeholder="0" min="0" step="any">
+          <p class="help-text" id="exp-jpy-estimate"></p>
+        </div>
+
+        <div id="input-individual" class="form-group hidden">
+          <label>メンバーごとの金額</label>
+          <div id="individual-amounts"></div>
+        </div>
+
+        <div class="form-group">
+          <label>対象メンバー（割り勘対象）</label>
+          <div id="exp-targets" class="checkbox-grid"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="exp-memo">メモ（任意）</label>
+          <textarea id="exp-memo" rows="2" placeholder="メモを入力"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-delete-expense" class="btn btn-danger hidden">削除</button>
+        <button id="btn-save-expense" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== レビュー入力モーダル ===== -->
+  <div id="review-modal" class="modal hidden">
+    <div class="modal-overlay"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>コメントを追加</h3>
+        <button class="modal-close btn-close-review-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="review-text">コメント</label>
+          <textarea id="review-text" rows="4" placeholder="旅行の感想を書こう！"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-review" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ボトムナビゲーション -->
+  <nav class="bottom-nav">
+    <button class="nav-item" data-page="expenses">
+      <span class="nav-icon">💳</span>
+      <span class="nav-label">支出</span>
+    </button>
+    <button class="nav-item" data-page="dashboard">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">集計</span>
+    </button>
+    <button class="nav-item" data-page="settlement">
+      <span class="nav-icon">💰</span>
+      <span class="nav-label">精算</span>
+    </button>
+    <button class="nav-item" data-page="itinerary">
+      <span class="nav-icon">📅</span>
+      <span class="nav-label">日程</span>
+    </button>
+    <button class="nav-item" data-page="review">
+      <span class="nav-icon">📝</span>
+      <span class="nav-label">レビュー</span>
+    </button>
+  </nav>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // PWA Service Worker 登録
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('SW registered:', reg.scope))
+          .catch(err => console.log('SW registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "旅行予算管理",
+  "short_name": "旅行予算",
+  "description": "チーム旅行の支出記録・割り勘計算・精算アプリ",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F0F4F8",
+  "theme_color": "#2196F3",
+  "orientation": "portrait-primary",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%232196F3' width='100' height='100' rx='20'/><text y='.9em' x='10' font-size='80'>✈️</text></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
