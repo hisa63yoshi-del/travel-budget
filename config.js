@@ -5,7 +5,7 @@
 const CONFIG = {
   // Google Apps Script Web API エンドポイントURL
   // GASをデプロイ後、取得したURLをここに貼り付けてください
-  API_ENDPOINT: 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec',
+  API_ENDPOINT: 'https://script.google.com/macros/s/AKfycbwlMWVJLxFLmKdblXw6Fwo7LwwU_c6g9uLOpzQYCYSDy-tmXybi3fpA2CYSt8F3Dcmk/exec',
 
   // アプリ名
   APP_NAME: '旅行予算管理',
