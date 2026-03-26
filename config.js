@@ -36,7 +36,7 @@ const CONFIG = {
     // --- アジア ---
     { code: 'KRW', name: '韓国ウォン', symbol: '₩' },
     { code: 'TWD', name: '台湾ドル', symbol: 'NT$' },
-    { code: 'CNY', name: '中国元', symbol: '¥' },
+    { code: 'CNY', name: '中国元', symbol: '元' },
     { code: 'HKD', name: '香港ドル', symbol: 'HK$' },
     { code: 'THB', name: 'タイバーツ', symbol: '฿' },
     { code: 'SGD', name: 'シンガポールドル', symbol: 'S$' },

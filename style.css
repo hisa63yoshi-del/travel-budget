@@ -154,6 +154,22 @@ body {
   text-align: left;
 }
 
+.btn-currency-more {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--primary);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-currency-more:hover {
+  background: var(--primary-light);
+}
+
 .invite-code-display {
   background: #F0F4F8;
   border-radius: var(--radius-sm);

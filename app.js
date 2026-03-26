@@ -130,6 +130,9 @@ function initUI() {
     showPage('setup');
     populateSetupForm();
     updateInviteCodeDisplay();
+    // 既存の招待コードをGAS URL欄に反映
+    const gasUrlInput = document.getElementById('setup-gas-url');
+    if (gasUrlInput) gasUrlInput.value = getInviteCode();
   });
 
   // セットアップ
@@ -220,7 +223,7 @@ function initSetup() {
     setupCurrencies = window._setupCurrencies;
 
     if (!tripName) { showToast('旅行名を入力してください', 'error'); return; }
-    if (setupMembers.length < 2) { showToast('メンバーを2人以上追加してください', 'error'); return; }
+    if (setupMembers.length < 1) { showToast('メンバーを1人以上追加してください', 'error'); return; }
 
     // 為替レート取得
     const rates = {};
@@ -250,9 +253,13 @@ function initSetup() {
     state.exchangeRates = rates;
     saveState();
 
-    document.getElementById('header-trip-name').textContent = tripName;
+    // GAS URL が入力されていれば招待コードとして保存
+    const gasUrlInput = document.getElementById('setup-gas-url');
+    if (gasUrlInput && gasUrlInput.value.trim().startsWith('https://')) {
+      saveInviteCode(gasUrlInput.value.trim());
+    }
 
-    // 招待コード表示を更新
+    document.getElementById('header-trip-name').textContent = tripName;
     updateInviteCodeDisplay();
 
     showToast('旅行設定を保存しました！', 'success');
@@ -308,20 +315,49 @@ function renderSetupTags(containerId, items, onRemove) {
   }
 }
 
+// よく使う通貨（最初に表示）
+const FEATURED_CURRENCIES = ['JPY', 'USD', 'EUR', 'KRW', 'TWD', 'CNY', 'HKD', 'THB', 'GBP', 'AUD'];
+
 function renderCurrencyGrid() {
   const grid = document.getElementById('currencies-select');
-  grid.innerHTML = CONFIG.CURRENCIES.map(c =>
+  if (!window._setupCurrencies) window._setupCurrencies = [];
+  if (!window._setupCurrencies.includes('JPY')) window._setupCurrencies.push('JPY');
+
+  const selectedCodes = window._setupCurrencies;
+  const featured = CONFIG.CURRENCIES.filter(c => FEATURED_CURRENCIES.includes(c.code));
+  const others = CONFIG.CURRENCIES.filter(c => !FEATURED_CURRENCIES.includes(c.code));
+
+  // 選択済みの通貨は「その他」に入っていても最初から表示する
+  const alreadySelected = others.filter(c => selectedCodes.includes(c.code));
+  const trueOthers = others.filter(c => !selectedCodes.includes(c.code));
+
+  const makeCurrencyLabel = (c) =>
     `<label class="currency-option" for="curr-${c.code}">
-      <input type="checkbox" id="curr-${c.code}" value="${c.code}" ${c.code === 'JPY' ? 'checked disabled' : ''}>
+      <input type="checkbox" id="curr-${c.code}" value="${c.code}"
+        ${c.code === 'JPY' ? 'checked disabled' : (selectedCodes.includes(c.code) ? 'checked' : '')}>
       <span>${c.symbol} ${c.name}</span>
-    </label>`
-  ).join('');
+    </label>`;
 
-  // JPYは常に選択
-  const jpyOption = grid.querySelector(`[for="curr-JPY"]`);
-  if (jpyOption) jpyOption.classList.add('selected');
+  grid.innerHTML =
+    featured.map(makeCurrencyLabel).join('') +
+    alreadySelected.map(makeCurrencyLabel).join('') +
+    `<div id="currency-more-section" class="hidden">${trueOthers.map(makeCurrencyLabel).join('')}</div>` +
+    `<button type="button" id="btn-currency-more" class="btn-currency-more">▼ もっと見る（${trueOthers.length}通貨）</button>`;
 
+  // 「もっと見る」ボタン
+  const moreBtn = grid.querySelector('#btn-currency-more');
+  const moreSection = grid.querySelector('#currency-more-section');
+  moreBtn.addEventListener('click', () => {
+    const isHidden = moreSection.classList.contains('hidden');
+    moreSection.classList.toggle('hidden', !isHidden);
+    moreBtn.textContent = isHidden
+      ? `▲ 閉じる`
+      : `▼ もっと見る（${trueOthers.length}通貨）`;
+  });
+
+  // 選択済みをハイライト
   grid.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    if (cb.checked) cb.closest('.currency-option').classList.add('selected');
     cb.addEventListener('change', () => {
       const option = cb.closest('.currency-option');
       if (cb.checked) {
@@ -334,10 +370,6 @@ function renderCurrencyGrid() {
       updateExchangeRateInputs();
     });
   });
-
-  // JPYを初期選択に
-  if (!window._setupCurrencies) window._setupCurrencies = [];
-  if (!window._setupCurrencies.includes('JPY')) window._setupCurrencies.push('JPY');
 }
 
 function updateExchangeRateInputs() {
