@@ -27,13 +27,29 @@ let chartDaily = null;
 let chartCategory = null;
 let chartCity = null;
 
+// --- 招待コード管理 ---
+const INVITE_CODE_KEY = 'travel_budget_invite_code';
+
+function getApiEndpoint() {
+  return localStorage.getItem(INVITE_CODE_KEY) || CONFIG.API_ENDPOINT;
+}
+
+function saveInviteCode(url) {
+  localStorage.setItem(INVITE_CODE_KEY, url.trim());
+}
+
+function getInviteCode() {
+  return localStorage.getItem(INVITE_CODE_KEY) || '';
+}
+
+function clearInviteCode() {
+  localStorage.removeItem(INVITE_CODE_KEY);
+}
+
 // --- 初期化 ---
 document.addEventListener('DOMContentLoaded', () => {
   loadState();
   initUI();
-  if (state.trip) {
-    showPage('expenses');
-  }
 });
 
 // --- ストレージ ---
@@ -113,6 +129,7 @@ function initUI() {
   document.getElementById('btn-settings').addEventListener('click', () => {
     showPage('setup');
     populateSetupForm();
+    updateInviteCodeDisplay();
   });
 
   // セットアップ
@@ -124,12 +141,19 @@ function initUI() {
   // レビュー
   initReview();
 
+  // 招待コード画面
+  initInviteScreen();
+
   // 初期表示
+  const savedCode = getInviteCode();
   if (state.trip) {
     document.getElementById('header-trip-name').textContent = state.trip.name;
     showPage('expenses');
-  } else {
+  } else if (savedCode) {
+    // コードはあるがtrip未設定 → セットアップへ
     showPage('setup');
+  } else {
+    showPage('invite');
   }
 
   // 通貨グリッド初期化
@@ -227,7 +251,12 @@ function initSetup() {
     saveState();
 
     document.getElementById('header-trip-name').textContent = tripName;
+
+    // 招待コード表示を更新
+    updateInviteCodeDisplay();
+
     showToast('旅行設定を保存しました！', 'success');
+    syncToGoogleSheets();
     showPage('expenses');
   });
 
@@ -1349,15 +1378,119 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+// ============================================
+// 招待コード画面
+// ============================================
+function initInviteScreen() {
+  const btnJoin = document.getElementById('btn-join-trip');
+  const btnCreate = document.getElementById('btn-create-trip');
+  if (!btnJoin || !btnCreate) return;
+
+  btnJoin.addEventListener('click', async () => {
+    const input = document.getElementById('invite-code-input');
+    const code = input ? input.value.trim() : '';
+    if (!code) {
+      showToast('招待コードを入力してください', 'error');
+      return;
+    }
+    if (!code.startsWith('https://')) {
+      showToast('正しいURLを入力してください（https://から始まるもの）', 'error');
+      return;
+    }
+
+    saveInviteCode(code);
+    showLoading(true);
+
+    try {
+      // GASからデータを取得
+      const res = await fetch(`${code}?action=get`);
+      if (!res.ok) throw new Error('接続失敗');
+      const data = await res.json();
+
+      if (data.trip && data.trip.name) {
+        state.trip = data.trip;
+        state.expenses = data.expenses || [];
+        state.exchangeRates = data.exchangeRates || {};
+        saveState();
+        document.getElementById('header-trip-name').textContent = state.trip.name;
+        showToast(`「${state.trip.name}」に参加しました！`, 'success');
+        showPage('expenses');
+      } else {
+        // 新規スプレッドシート（データなし）→ セットアップへ
+        showToast('新しいスプレッドシートに接続しました。旅行を設定してください。', 'info');
+        showPage('setup');
+      }
+    } catch (e) {
+      showToast('接続に失敗しました。URLを確認してください。', 'error');
+      clearInviteCode();
+    } finally {
+      showLoading(false);
+    }
+  });
+
+  btnCreate.addEventListener('click', () => {
+    showToast('スプレッドシートとGASを設定後、招待コード（URL）をここに入力して接続してください', 'info');
+    showPage('setup');
+  });
+}
+
+function updateInviteCodeDisplay() {
+  const el = document.getElementById('current-invite-code');
+  if (!el) return;
+  const code = getInviteCode();
+  if (code) {
+    el.value = code;
+  } else {
+    el.value = '（未設定）スプレッドシートのGAS URLを設定してください';
+  }
+}
+
+function copyInviteCode() {
+  const code = getInviteCode();
+  if (!code) {
+    showToast('招待コードが設定されていません', 'error');
+    return;
+  }
+  navigator.clipboard.writeText(code).then(() => {
+    showToast('招待コードをコピーしました！LINEなどで共有してください 📋', 'success');
+  }).catch(() => {
+    const el = document.getElementById('current-invite-code');
+    if (el) { el.select(); document.execCommand('copy'); }
+    showToast('コピーしました！', 'success');
+  });
+}
+
+function switchTrip() {
+  if (!confirm('別の旅行に切り替えます。現在のデータはスプレッドシートに保存されています。\n\n切り替えますか？')) return;
+  clearInviteCode();
+  state.trip = null;
+  state.expenses = [];
+  state.exchangeRates = {};
+  state.rateHistory = [];
+  state.reviews = { rating: 0, highlight: '', comments: [], photos: [] };
+  state.settlements = {};
+  state.itinerary = { startDate: '', endDate: '', events: {} };
+  saveState();
+  document.getElementById('header-trip-name').textContent = '旅行予算管理';
+  showToast('切り替えました。招待コードを入力してください。', 'info');
+  showPage('invite');
+}
+
+function showLoading(show) {
+  const el = document.getElementById('loading-overlay');
+  if (el) el.classList.toggle('hidden', !show);
+}
+
 // --- Google Sheets API同期（オプション） ---
 async function syncToGoogleSheets() {
-  if (CONFIG.API_ENDPOINT.includes('YOUR_DEPLOYMENT_ID')) {
+  const endpoint = getApiEndpoint();
+  if (!endpoint || endpoint.includes('YOUR_DEPLOYMENT_ID')) {
     console.log('API未設定のためスキップ');
     return;
   }
 
   try {
-    const response = await fetch(CONFIG.API_ENDPOINT, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1370,7 +1503,7 @@ async function syncToGoogleSheets() {
     });
 
     if (response.ok) {
-      showToast('Googleスプレッドシートと同期しました', 'success');
+      showToast('Googleスプレッドシートと同期しました ✅', 'success');
     }
   } catch (error) {
     console.error('同期エラー:', error);

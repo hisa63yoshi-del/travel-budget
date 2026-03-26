@@ -32,8 +32,33 @@
   <!-- メインコンテンツ -->
   <main class="app-main">
 
+    <!-- ===== 招待コード入力画面 ===== -->
+    <section id="page-invite" class="page active">
+      <div class="invite-wrapper">
+        <div class="invite-card">
+          <div class="invite-hero">✈️</div>
+          <h2 class="invite-title">旅行予算管理</h2>
+          <p class="invite-desc">招待コードを入力して旅行に参加するか、<br>新しい旅行を作成してください。</p>
+
+          <div class="form-group">
+            <label for="invite-code-input">🔑 招待コード（API URL）</label>
+            <textarea id="invite-code-input" rows="3"
+              placeholder="旅行の管理者からもらったURLを貼り付け&#13;&#10;例: https://script.google.com/macros/s/.../exec"></textarea>
+            <p class="help-text">※ LINEなどで受け取ったURLをそのまま貼り付けてください</p>
+          </div>
+          <button id="btn-join-trip" class="btn btn-large btn-primary">🚀 参加する</button>
+
+          <div class="invite-or"><span>または</span></div>
+
+          <button id="btn-create-trip" class="btn btn-large btn-secondary">➕ 新しい旅行を作る（管理者）</button>
+
+          <p class="invite-note">💡 招待コードは旅行ごとに異なります。<br>香港旅行のコードを知っていても、台湾旅行のデータは見られません。</p>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== 初回セットアップ / 旅行設定画面 ===== -->
-    <section id="page-setup" class="page active">
+    <section id="page-setup" class="page">
       <div class="card setup-card">
         <h2>🗺️ 旅行を設定しよう</h2>
 
@@ -76,6 +101,17 @@
 
         <div class="form-actions">
           <button id="btn-save-setup" class="btn btn-large btn-primary">保存して始める 🚀</button>
+        </div>
+
+        <hr style="margin: 24px 0; border: none; border-top: 1px solid #E0E0E0;">
+        <h3 style="font-size: 1rem; margin-bottom: 12px;">🔑 招待コード（メンバーに共有するURL）</h3>
+        <div id="invite-code-display" class="invite-code-display">
+          <textarea id="current-invite-code" rows="2" readonly style="width:100%;font-size:0.75rem;padding:8px;border-radius:8px;border:1px solid #ddd;resize:none;background:#f5f5f5;"></textarea>
+          <div class="form-actions" style="margin-top:8px;">
+            <button onclick="copyInviteCode()" class="btn btn-small btn-primary">📋 コードをコピー</button>
+            <button onclick="switchTrip()" class="btn btn-small btn-danger">🔄 別の旅行に切り替える</button>
+          </div>
+          <p class="help-text">※ このURLをLINEなどでメンバーに共有してください</p>
         </div>
 
         <hr style="margin: 24px 0; border: none; border-top: 1px solid #E0E0E0;">
