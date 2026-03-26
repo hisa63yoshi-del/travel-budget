@@ -87,10 +87,20 @@ function doPost(e) {
   return handleRequest(e);
 }
 
+// CORSプリフライト（OPTIONS）対応
+function doOptions(e) {
+  return ContentService.createTextOutput('')
+    .setMimeType(ContentService.MimeType.TEXT);
+}
+
 function handleRequest(e) {
   try {
     const params = e.parameter || {};
-    const postData = e.postData ? JSON.parse(e.postData.contents) : {};
+    // postDataのcontentsをパース（Content-Typeなしで送られてきた場合も対応）
+    let postData = {};
+    if (e.postData && e.postData.contents) {
+      try { postData = JSON.parse(e.postData.contents); } catch (_) {}
+    }
     const action = params.action || postData.action || 'get';
 
     let result;

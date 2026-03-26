@@ -1448,7 +1448,7 @@ function initInviteScreen() {
 
     try {
       // GASからデータを取得
-      const res = await fetch(`${code}?action=get`);
+      const res = await fetch(`${code}?action=get`, { redirect: 'follow' });
       if (!res.ok) throw new Error('接続失敗');
       const data = await res.json();
 
@@ -1554,9 +1554,9 @@ async function syncToGoogleSheets() {
   }
 
   try {
+    // ⚠️ Content-Typeを指定しない（text/plain扱いにしてCORSプリフライトを回避）
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'sync',
         trip: state.trip,
@@ -1566,8 +1566,8 @@ async function syncToGoogleSheets() {
       })
     });
 
-    if (response.ok) {
-      return true;  // 成功
+    if (response.ok || response.type === 'opaque') {
+      return true;  // 成功（opaqueはno-corsの場合）
     }
     return false;
   } catch (error) {
