@@ -261,9 +261,22 @@ function initSetup() {
 
     document.getElementById('header-trip-name').textContent = tripName;
     updateInviteCodeDisplay();
-
     showToast('旅行設定を保存しました！', 'success');
-    syncToGoogleSheets();
+
+    // 同期ステータスボックスを表示して同期
+    const syncBox = document.getElementById('sync-status-box');
+    const syncMsg = document.getElementById('sync-status-msg');
+    if (syncBox) syncBox.classList.remove('hidden');
+    if (syncMsg) syncMsg.textContent = '⏳ スプレッドシートに同期中...';
+
+    syncToGoogleSheets().then(ok => {
+      if (syncMsg) {
+        syncMsg.textContent = ok
+          ? '✅ 同期完了！招待コードをメンバーに共有できます'
+          : '⚠️ 同期に失敗しました。GAS URLを確認して「今すぐ同期」を押してください';
+      }
+    });
+
     showPage('expenses');
   });
 
@@ -1440,6 +1453,7 @@ function initInviteScreen() {
       const data = await res.json();
 
       if (data.trip && data.trip.name) {
+        // ✅ 旅行データあり → 参加成功
         state.trip = data.trip;
         state.expenses = data.expenses || [];
         state.exchangeRates = data.exchangeRates || {};
@@ -1448,22 +1462,40 @@ function initInviteScreen() {
         showToast(`「${state.trip.name}」に参加しました！`, 'success');
         showPage('expenses');
       } else {
-        // 新規スプレッドシート（データなし）→ セットアップへ
-        showToast('新しいスプレッドシートに接続しました。旅行を設定してください。', 'info');
-        showPage('setup');
+        // ❌ GASは繋がったがデータが空
+        // → 管理者がまだ同期していない。設定画面ではなく招待画面に留まる
+        clearInviteCode();
+        showInviteError(
+          '旅行データがまだ同期されていません。\n\n管理者が「設定画面 → スプレッドシートに同期」を完了してから、再度お試しください。'
+        );
       }
     } catch (e) {
-      showToast('接続に失敗しました。URLを確認してください。', 'error');
       clearInviteCode();
+      showInviteError('接続に失敗しました。URLが正しいか確認してください。\n\n【よくある原因】\n・URLの末尾に余分な文字が入っている\n・GASのアクセス設定が「全員」になっていない');
     } finally {
       showLoading(false);
     }
   });
 
   btnCreate.addEventListener('click', () => {
-    showToast('スプレッドシートとGASを設定後、招待コード（URL）をここに入力して接続してください', 'info');
     showPage('setup');
+    // GAS URL入力欄にフォーカスを案内
+    setTimeout(() => {
+      const el = document.getElementById('setup-gas-url');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
   });
+}
+
+function showInviteError(message) {
+  const errEl = document.getElementById('invite-error-msg');
+  if (errEl) {
+    errEl.textContent = message;
+    errEl.classList.remove('hidden');
+    errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    alert(message);
+  }
 }
 
 function updateInviteCodeDisplay() {
@@ -1518,7 +1550,7 @@ async function syncToGoogleSheets() {
   const endpoint = getApiEndpoint();
   if (!endpoint || endpoint.includes('YOUR_DEPLOYMENT_ID')) {
     console.log('API未設定のためスキップ');
-    return;
+    return false;
   }
 
   try {
@@ -1535,15 +1567,30 @@ async function syncToGoogleSheets() {
     });
 
     if (response.ok) {
-      showToast('Googleスプレッドシートと同期しました ✅', 'success');
+      return true;  // 成功
     }
+    return false;
   } catch (error) {
     console.error('同期エラー:', error);
-    // オフライン時はキューに追加
     const queue = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.SYNC_QUEUE) || '[]');
     queue.push({ timestamp: new Date().toISOString(), data: state });
     localStorage.setItem(CONFIG.STORAGE_KEYS.SYNC_QUEUE, JSON.stringify(queue));
+    return false;  // 失敗
   }
+}
+
+// 手動同期ボタン
+async function manualSync() {
+  const syncMsg = document.getElementById('sync-status-msg');
+  if (syncMsg) syncMsg.textContent = '⏳ 同期中...';
+  const ok = await syncToGoogleSheets();
+  if (syncMsg) {
+    syncMsg.textContent = ok
+      ? '✅ 同期完了！招待コードをメンバーに共有できます'
+      : '⚠️ 同期に失敗しました。GAS URLとGASのアクセス設定（全員）を確認してください';
+  }
+  if (ok) showToast('スプレッドシートに同期しました ✅', 'success');
+  else showToast('同期失敗。GAS URLを確認してください', 'error');
 }
 
 // オンライン復帰時の同期

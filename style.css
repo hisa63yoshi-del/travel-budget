@@ -154,6 +154,34 @@ body {
   text-align: left;
 }
 
+.invite-error {
+  background: #FFF3F3;
+  border: 1px solid #F44336;
+  border-radius: var(--radius-sm);
+  color: #C62828;
+  font-size: 0.85rem;
+  padding: 12px 14px;
+  margin: 12px 0;
+  white-space: pre-line;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.sync-status-box {
+  background: #F1F8E9;
+  border: 1px solid #AED581;
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+
+.sync-status-msg {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: pre-line;
+}
+
 .btn-currency-more {
   width: 100%;
   margin-top: 8px;
